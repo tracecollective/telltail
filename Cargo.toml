@@ -1,0 +1,27 @@
+[package]
+name = "telltail"
+version = "0.1.0-rc.1"
+edition = "2024"
+description = "Fail-closed statistical instrument suite for AI evaluation outcome geometry"
+homepage = "https://telltail.ai/"
+license-file = "LICENSE"
+keywords = ["evaluation", "statistics", "benchmarking", "ai", "outcome-geometry"]
+categories = ["command-line-utilities", "science"]
+
+[[bin]]
+name = "telltail"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+csv = "1"
+libm = "0.2"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
