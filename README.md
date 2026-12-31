@@ -2,7 +2,7 @@
 
 **Fail-closed statistical instrument suite for AI evaluation outcome geometry.**
 
-`telltail` measures what average accuracy hides: the **shared-failure floor** ($\hat{\pi}_0$, instances every model fails), the **shared-success ceiling** ($\hat{\pi}_1$, instances every model solves), **paired policy discordance** (exact McNemar + Holm FWER), **ensemble set coverage** (pair complementarity, greedy, and exact-`k`), and **exact verdict fragility** (minimum instance flips to overturn a leaderboard claim, backed by self-verifying witness certificates).
+`telltail` measures what average accuracy hides: the **shared-failure floor** ($\hat{\pi}_0$, instances every model fails), the **shared-success ceiling** ($\hat{\pi}_1$, instances every model solves), **paired policy discordance** (exact McNemar + Holm FWER), **ensemble set coverage** (pair complementarity, greedy, and exact-`k`), **exact verdict fragility** (minimum instance flips to overturn a leaderboard claim, backed by self-verifying witness certificates), and **continuous k-trial reliability & capability** (`worst-of-n` / `best-of-n` across repeated trials, reducing identically to `pass^n` and `pass@n` on binary `{0, 1}` scores).
 
 Learn more at **[https://telltail.ai/](https://telltail.ai/)**.
 
@@ -58,6 +58,18 @@ telltail fragility paired ./out/instance-matrix.jsonl \
   --out ./out/fragility
 ```
 
+### Continuous k-Trial Reliability & Capability (`worst-of-n` / `best-of-n`)
+
+For repeated trials per `(policy, item_id)` (or `(policy, instance_id)`) — whether continuous rubric scores (`0.0..1.0`, `0..100`) or binary `{0, 1}` outcomes — run `telltail worst-of-n`, `telltail best-of-n`, or `telltail trials`:
+
+```bash
+# Equivalent invocations: `trials`, `worst-of-n`, and `best-of-n`
+telltail worst-of-n repeated_trials.jsonl --headline
+telltail best-of-n repeated_trials.jsonl --out ./out/trials
+```
+
+Each policy reports `n_items`, `trials_per_item` (`min`/`max`), `worst_of_n` (`mean(min)`), `mean_of_n` (`mean(mean)`), `best_of_n` (`mean(max)`), and `spread` (`best_of_n - worst_of_n`). On binary `{0, 1}` scores, `worst_of_n === pass^n` and `best_of_n === pass@n` identically.
+
 ---
 
 ## Streaming JSONL Input Format
@@ -106,6 +118,7 @@ telltail fragility paired ./out/instance-matrix.jsonl \
 | `telltail set-coverage confirm <instance-matrix.jsonl>... --policies <SET> [--selection-panel PANEL] [--out DIR]` | Evaluate a fixed declared policy set without search, tagging confirmatory vs. in-sample reuse status. |
 | `telltail fragility paired <instance-matrix.jsonl>... --baseline <A> --candidate <B> [--out DIR]` | Exact integer flip-number and witness certificate for a paired within-panel policy comparison. |
 | `telltail fragility rates --side-a <summary.json>... --side-b <summary.json>... [--statistic pi_hat\|pi_hat_1] [--out DIR]` | Exact integer flip-number and self-verifying certificate for an unpaired two-side endpoint-rate verdict. |
+| `telltail trials \| worst-of-n \| best-of-n <trials.jsonl> [--policy P]... [--headline] [--out DIR]` | Continuous k-trial reliability (`worst_of_n = mean(min)`), expected score (`mean_of_n`), capability (`best_of_n = mean(max)`), and `spread` across repeated trials; reduces identically to `pass^n` and `pass@n` on `{0, 1}` scores. |
 
 Run `telltail --help` or `telltail <subcommand> --help` for full flag documentation.
 
@@ -128,6 +141,7 @@ Run `telltail --help` or `telltail <subcommand> --help` for full flag documentat
 - [`src/paired_discordance.rs`](src/paired_discordance.rs) — All-pair 2×2 discordance tables, exact McNemar $p$ / $\log p$, Holm FWER, CSV/JSON/witness export.
 - [`src/set_coverage.rs`](src/set_coverage.rs) — Pair complementarity, greedy max-marginal coverage, exact-`k` bitset search, and fixed-set confirmation.
 - [`src/fragility.rs`](src/fragility.rs) — Exact integer flip-numbers with self-verifying witness certificates.
+- [`src/trials.rs`](src/trials.rs) — Continuous k-trial reliability (`worst-of-n`) and capability (`best-of-n`) streaming analyzer (`pass^n` / `pass@n` generalization).
 
 ---
 

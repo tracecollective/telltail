@@ -14,6 +14,9 @@ use telltail::set_coverage::{
     DEFAULT_MAX_EXACT_COMBINATIONS, set_coverage_confirm, set_coverage_scan_to_dir,
     write_set_coverage_confirm_outputs,
 };
+use telltail::trials::{
+    analyze_trials, load_trial_rows_jsonl, trials_headline_text, write_trials_outputs,
+};
 
 #[derive(Parser)]
 #[command(
@@ -57,6 +60,13 @@ enum Commands {
         #[command(subcommand)]
         sub: FragilitySub,
     },
+    /// Measure continuous k-trial reliability (worst-of-n) and capability (best-of-n) across repeated trials.
+    #[command(
+        name = "trials",
+        visible_aliases = ["worst-of-n", "best-of-n"],
+        aliases = ["worst_of_n", "best_of_n"]
+    )]
+    Trials(TrialsArgs),
 }
 
 #[derive(Args)]
@@ -238,6 +248,21 @@ enum FragilitySub {
     },
 }
 
+#[derive(Args)]
+struct TrialsArgs {
+    /// Path to JSONL file with repeated trials per (policy, item_id) or (policy, instance_id).
+    outcomes: PathBuf,
+    /// Optional policy filter (repeatable; defaults to all observed policies).
+    #[arg(long = "policy")]
+    policies: Vec<String>,
+    /// Print a concise human-readable text digest to stdout instead of JSON.
+    #[arg(long, visible_alias = "text")]
+    headline: bool,
+    /// Optional output directory for summary.json and per-item.jsonl.
+    #[arg(long)]
+    out: Option<PathBuf>,
+}
+
 fn build_spec(
     args: &CommonSpecArgs,
     outcomes: &[telltail::schema::OutcomeRow],
@@ -408,6 +433,19 @@ fn run() -> Result<ExitCode, String> {
                 print!("{}", render_report_json(&report)?);
             }
         },
+        Commands::Trials(args) => {
+            let rows = load_trial_rows_jsonl(&args.outcomes)?;
+            let filename = args.outcomes.file_name().and_then(|s| s.to_str());
+            let output = analyze_trials(&rows, &args.policies, filename)?;
+            if let Some(out_dir) = &args.out {
+                write_trials_outputs(out_dir, &output)?;
+            }
+            if args.headline {
+                print!("{}", trials_headline_text(&output.report));
+            } else {
+                print!("{}", render_report_json(&output.report)?);
+            }
+        }
     }
     Ok(ExitCode::SUCCESS)
 }

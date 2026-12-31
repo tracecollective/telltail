@@ -828,3 +828,161 @@ fn test_edge_cases_floor_override_partial_availability_empty_panel_and_attempts(
 
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn test_trials_worst_of_n_and_best_of_n_cli_and_math() {
+    let bin = env!("CARGO_BIN_EXE_telltail");
+    let tmp = std::env::temp_dir().join(format!("telltail_trials_test_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(&tmp).unwrap();
+
+    // 1. Continuous 0.0..1.0 rubric scores with canonical instance_id + attempt_id
+    let unit_path = tmp.join("continuous_unit.jsonl");
+    std::fs::write(
+        &unit_path,
+        concat!(
+            // policy_a: item1=[0.2, 0.5, 0.8] (min 0.2, mean 0.5, max 0.8), item2=[0.6, 0.9, 0.9] (min 0.6, mean 0.8, max 0.9)
+            // -> worst_of_n=0.4, mean_of_n=0.65, best_of_n=0.85, spread=0.45
+            "{\"benchmark\":\"rubric-v1\",\"task\":\"grade\",\"instance_id\":\"i1\",\"policy\":\"policy_a\",\"attempt_id\":\"1\",\"score\":0.2}\n",
+            "{\"benchmark\":\"rubric-v1\",\"task\":\"grade\",\"instance_id\":\"i1\",\"policy\":\"policy_a\",\"attempt_id\":\"2\",\"score\":0.5}\n",
+            "{\"benchmark\":\"rubric-v1\",\"task\":\"grade\",\"instance_id\":\"i1\",\"policy\":\"policy_a\",\"attempt_id\":\"3\",\"score\":0.8}\n",
+            "{\"benchmark\":\"rubric-v1\",\"task\":\"grade\",\"instance_id\":\"i2\",\"policy\":\"policy_a\",\"attempt_id\":\"1\",\"score\":0.6}\n",
+            "{\"benchmark\":\"rubric-v1\",\"task\":\"grade\",\"instance_id\":\"i2\",\"policy\":\"policy_a\",\"attempt_id\":\"2\",\"score\":0.9}\n",
+            "{\"benchmark\":\"rubric-v1\",\"task\":\"grade\",\"instance_id\":\"i2\",\"policy\":\"policy_a\",\"attempt_id\":\"3\",\"score\":0.9}\n",
+        ),
+    )
+    .unwrap();
+
+    // Verify all three CLI invocations (`trials`, `worst-of-n`, `best-of-n`) produce identical JSON
+    let mut reports = Vec::new();
+    for subcmd in ["trials", "worst-of-n", "best-of-n"] {
+        let out_dir = tmp.join(format!("out_{subcmd}"));
+        let res = Command::new(bin)
+            .args([
+                subcmd,
+                unit_path.to_str().unwrap(),
+                "--out",
+                out_dir.to_str().unwrap(),
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            res.status.success(),
+            "subcommand {subcmd} failed: {}",
+            String::from_utf8_lossy(&res.stderr)
+        );
+        let report: Value = serde_json::from_slice(&res.stdout).unwrap();
+        let pa = &report["policies"]["policy_a"];
+        assert_eq!(pa["n_items"], json!(2));
+        assert_eq!(pa["trials_per_item"]["min"], json!(3));
+        assert_eq!(pa["trials_per_item"]["max"], json!(3));
+        approx_eq(pa["worst_of_n"].as_f64().unwrap(), 0.4, 1e-12);
+        approx_eq(pa["mean_of_n"].as_f64().unwrap(), 0.65, 1e-12);
+        approx_eq(pa["best_of_n"].as_f64().unwrap(), 0.85, 1e-12);
+        approx_eq(pa["spread"].as_f64().unwrap(), 0.45, 1e-12);
+        assert_eq!(pa["is_binary_scores"], json!(false));
+        assert!(out_dir.join("summary.json").exists());
+        assert!(out_dir.join("per-item.jsonl").exists());
+        reports.push(report);
+    }
+    assert_eq!(reports[0], reports[1]);
+    assert_eq!(reports[1], reports[2]);
+
+    // 2. Continuous 0..100 rubric scores with item_id + seed
+    let hundred_path = tmp.join("continuous_100.jsonl");
+    std::fs::write(
+        &hundred_path,
+        concat!(
+            // item q1: [50, 70, 90] -> min=50, mean=70, max=90
+            // item q2: [80, 90, 100] -> min=80, mean=90, max=100
+            // -> worst_of_n=65, mean_of_n=80, best_of_n=95, spread=30
+            "{\"policy\":\"grader\",\"item_id\":\"q1\",\"seed\":1,\"score\":50}\n",
+            "{\"policy\":\"grader\",\"item_id\":\"q1\",\"seed\":2,\"score\":70}\n",
+            "{\"policy\":\"grader\",\"item_id\":\"q1\",\"seed\":3,\"score\":90}\n",
+            "{\"policy\":\"grader\",\"item_id\":\"q2\",\"seed\":1,\"score\":80}\n",
+            "{\"policy\":\"grader\",\"item_id\":\"q2\",\"seed\":2,\"score\":90}\n",
+            "{\"policy\":\"grader\",\"item_id\":\"q2\",\"seed\":3,\"score\":100}\n",
+        ),
+    )
+    .unwrap();
+
+    let res = Command::new(bin)
+        .args(["worst-of-n", hundred_path.to_str().unwrap()])
+        .output()
+        .unwrap();
+    assert!(
+        res.status.success(),
+        "worst-of-n 0..100 failed: {}",
+        String::from_utf8_lossy(&res.stderr)
+    );
+    let r100: Value = serde_json::from_slice(&res.stdout).unwrap();
+    let g = &r100["policies"]["grader"];
+    assert_eq!(g["n_items"], json!(2));
+    assert_eq!(g["trials_per_item"]["min"], json!(3));
+    assert_eq!(g["trials_per_item"]["max"], json!(3));
+    approx_eq(g["worst_of_n"].as_f64().unwrap(), 65.0, 1e-12);
+    approx_eq(g["mean_of_n"].as_f64().unwrap(), 80.0, 1e-12);
+    approx_eq(g["best_of_n"].as_f64().unwrap(), 95.0, 1e-12);
+    approx_eq(g["spread"].as_f64().unwrap(), 30.0, 1e-12);
+    assert_eq!(g["is_binary_scores"], json!(false));
+
+    // 3. Binary {0, 1} scores: exact identity worst_of_n === pass^n and best_of_n === pass@n
+    let binary_path = tmp.join("binary_trials.jsonl");
+    std::fs::write(
+        &binary_path,
+        concat!(
+            // t1: [1, 1, 1] -> min=1, mean=1, max=1
+            // t2: [1, 0, 1] -> min=0, mean=2/3, max=1
+            // t3: [0, 0, 1] -> min=0, mean=1/3, max=1
+            // t4: [0, 0, 0] -> min=0, mean=0, max=0
+            // pass^3 = 1/4 = 0.25, mean = 0.5, pass@3 = 3/4 = 0.75, spread = 0.5
+            "{\"policy\":\"coder\",\"item_id\":\"t1\",\"trial\":1,\"score\":1}\n",
+            "{\"policy\":\"coder\",\"item_id\":\"t1\",\"trial\":2,\"score\":1}\n",
+            "{\"policy\":\"coder\",\"item_id\":\"t1\",\"trial\":3,\"score\":1}\n",
+            "{\"policy\":\"coder\",\"item_id\":\"t2\",\"trial\":1,\"score\":1}\n",
+            "{\"policy\":\"coder\",\"item_id\":\"t2\",\"trial\":2,\"score\":0}\n",
+            "{\"policy\":\"coder\",\"item_id\":\"t2\",\"trial\":3,\"score\":1}\n",
+            "{\"policy\":\"coder\",\"item_id\":\"t3\",\"trial\":1,\"score\":0}\n",
+            "{\"policy\":\"coder\",\"item_id\":\"t3\",\"trial\":2,\"score\":0}\n",
+            "{\"policy\":\"coder\",\"item_id\":\"t3\",\"trial\":3,\"score\":1}\n",
+            "{\"policy\":\"coder\",\"item_id\":\"t4\",\"trial\":1,\"score\":0}\n",
+            "{\"policy\":\"coder\",\"item_id\":\"t4\",\"trial\":2,\"score\":0}\n",
+            "{\"policy\":\"coder\",\"item_id\":\"t4\",\"trial\":3,\"score\":0}\n",
+        ),
+    )
+    .unwrap();
+
+    let res = Command::new(bin)
+        .args(["best-of-n", binary_path.to_str().unwrap()])
+        .output()
+        .unwrap();
+    assert!(res.status.success());
+    let rb: Value = serde_json::from_slice(&res.stdout).unwrap();
+    let c = &rb["policies"]["coder"];
+    assert_eq!(c["n_items"], json!(4));
+    assert_eq!(c["trials_per_item"]["min"], json!(3));
+    assert_eq!(c["trials_per_item"]["max"], json!(3));
+    approx_eq(c["worst_of_n"].as_f64().unwrap(), 0.25, 1e-12);
+    approx_eq(c["mean_of_n"].as_f64().unwrap(), 0.5, 1e-12);
+    approx_eq(c["best_of_n"].as_f64().unwrap(), 0.75, 1e-12);
+    approx_eq(c["spread"].as_f64().unwrap(), 0.5, 1e-12);
+    assert_eq!(c["is_binary_scores"], json!(true));
+    assert_eq!(
+        c["binary_equivalence_note"],
+        json!("on {0, 1} scores, worst_of_n === pass^n and best_of_n === pass@n")
+    );
+
+    // Verify --headline text output mode works cleanly
+    let headline_res = Command::new(bin)
+        .args(["trials", binary_path.to_str().unwrap(), "--headline"])
+        .output()
+        .unwrap();
+    assert!(headline_res.status.success());
+    let headline_str = String::from_utf8(headline_res.stdout).unwrap();
+    assert!(headline_str.contains("coder:"));
+    assert!(headline_str.contains("worst_of_n=0.2500"));
+    assert!(headline_str.contains("best_of_n=0.7500"));
+    assert!(headline_str.contains("worst_of_n === pass^n"));
+
+    let _ = std::fs::remove_dir_all(&tmp);
+}

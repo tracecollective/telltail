@@ -9,3 +9,4 @@ pub mod intervals;
 pub mod paired_discordance;
 pub mod schema;
 pub mod set_coverage;
+pub mod trials;
