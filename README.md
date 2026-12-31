@@ -2,7 +2,7 @@
 
 **Fail-closed statistical instrument suite for AI evaluation outcome geometry.**
 
-`telltail` measures what average accuracy hides: the **shared-failure floor** ($\hat{\pi}_0$, instances every model fails), the **shared-success ceiling** ($\hat{\pi}_1$, instances every model solves), **paired policy discordance** (exact McNemar + Holm FWER), **ensemble set coverage** (pair complementarity, greedy, and exact-`k`), **exact verdict fragility** (minimum instance flips to overturn a leaderboard claim, backed by self-verifying witness certificates), and **continuous k-trial reliability & capability** (`worst-of-n` / `best-of-n` across repeated trials, reducing identically to `pass^n` and `pass@n` on binary `{0, 1}` scores).
+`telltail` measures what average accuracy hides: the **shared-failure floor** (π̂₀, instances every model fails), the **shared-success ceiling** (π̂₁, instances every model solves), **paired policy discordance** (exact McNemar + Holm FWER), **ensemble set coverage** (pair complementarity, greedy, and exact-`k`), **exact verdict fragility** (minimum instance flips to overturn a leaderboard claim, backed by self-verifying witness certificates), and **continuous k-trial reliability & capability** (`worst-of-n` / `best-of-n` across repeated trials, reducing identically to `pass^n` and `pass@n` on binary `{0, 1}` scores).
 
 Learn more at **[https://telltail.ai/](https://telltail.ai/)**.
 
@@ -111,9 +111,9 @@ Each policy reports `n_items`, `trials_per_item` (`min`/`max`), `worst_of_n` (`m
 | Command | Purpose |
 | --- | --- |
 | `telltail validate <outcomes.jsonl> --family <FAMILY> [--policy-pool auto \| --baseline ...]` | Validate schema, privacy, and panel completeness; emits structured JSON. |
-| `telltail analyze <outcomes.jsonl> --family <FAMILY> [--policy-pool auto \| --baseline ...] [--out DIR]` | Compute $\hat{\pi}_0$, $\hat{\pi}_1$, Wilson 95% intervals, threshold/bucket evidence, sample-size guidance, witnesses, and `instance-matrix.jsonl`. Supports `--headline`, `--compact`, and `--quiet` stdout modes. |
+| `telltail analyze <outcomes.jsonl> --family <FAMILY> [--policy-pool auto \| --baseline ...] [--out DIR]` | Compute π̂₀, π̂₁, Wilson 95% intervals, threshold/bucket evidence, sample-size guidance, witnesses, and `instance-matrix.jsonl`. Supports `--headline`, `--compact`, and `--quiet` stdout modes. |
 | `telltail headline <summary.json \| DIR>` | Print a concise human-readable digest from an `analyze` output. |
-| `telltail paired-discordance scan <instance-matrix.jsonl>... [--out DIR]` | All-pair 2×2 discordance tables, exact two-sided McNemar $p$ and $\log p$, Holm step-down FWER adjustment, CSV and witness export. |
+| `telltail paired-discordance scan <instance-matrix.jsonl>... [--out DIR]` | All-pair 2×2 discordance tables, exact two-sided McNemar *p* and log *p*, Holm step-down FWER adjustment, CSV and witness export. |
 | `telltail set-coverage scan <instance-matrix.jsonl>... [--exact-k 3] [--out DIR]` | Pair complementarity, greedy max-marginal coverage, and exhaustive exact-`k` subset coverage via arbitrary-width `u64` bitsets. |
 | `telltail set-coverage confirm <instance-matrix.jsonl>... --policies <SET> [--selection-panel PANEL] [--out DIR]` | Evaluate a fixed declared policy set without search, tagging confirmatory vs. in-sample reuse status. |
 | `telltail fragility paired <instance-matrix.jsonl>... --baseline <A> --candidate <B> [--out DIR]` | Exact integer flip-number and witness certificate for a paired within-panel policy comparison. |
@@ -136,9 +136,9 @@ Run `telltail --help` or `telltail <subcommand> --help` for full flag documentat
 
 - [`src/schema.rs`](src/schema.rs) — Canonical `OutcomeRow` streaming JSONL loader and strict validator.
 - [`src/contracts.rs`](src/contracts.rs) — Fail-closed typed-contract guards, privacy locator scanner, CSV formula neutralization, deterministic sorted JSON.
-- [`src/intervals.rs`](src/intervals.rs) — Wilson score intervals and exact two-sided probability-ordering binomial $p$-values / $\log p$-values (`libm::lgamma`).
-- [`src/analysis.rs`](src/analysis.rs) — Panel validation, availability brackets, $\hat{\pi}_0$ / $\hat{\pi}_1$, threshold & bucket evidence, sample-size guidance, witnesses, `instance-matrix.jsonl`, and `headline` digest.
-- [`src/paired_discordance.rs`](src/paired_discordance.rs) — All-pair 2×2 discordance tables, exact McNemar $p$ / $\log p$, Holm FWER, CSV/JSON/witness export.
+- [`src/intervals.rs`](src/intervals.rs) — Wilson score intervals and exact two-sided probability-ordering binomial *p*-values / log *p*-values (`libm::lgamma`).
+- [`src/analysis.rs`](src/analysis.rs) — Panel validation, availability brackets, π̂₀ / π̂₁, threshold & bucket evidence, sample-size guidance, witnesses, `instance-matrix.jsonl`, and `headline` digest.
+- [`src/paired_discordance.rs`](src/paired_discordance.rs) — All-pair 2×2 discordance tables, exact McNemar *p* / log *p*, Holm FWER, CSV/JSON/witness export.
 - [`src/set_coverage.rs`](src/set_coverage.rs) — Pair complementarity, greedy max-marginal coverage, exact-`k` bitset search, and fixed-set confirmation.
 - [`src/fragility.rs`](src/fragility.rs) — Exact integer flip-numbers with self-verifying witness certificates.
 - [`src/trials.rs`](src/trials.rs) — Continuous k-trial reliability (`worst-of-n`) and capability (`best-of-n`) streaming analyzer (`pass^n` / `pass@n` generalization).

@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # Cross-platform installer for telltail (Linux x86_64/arm64, macOS Apple Silicon aarch64).
 # Usage:
-#   curl -fsSL https://telltail.ai/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/tracecollective/telltail/main/install.sh | sh
 #   sh install.sh --from-source
 # Environment overrides:
 #   TELLTAIL_VERSION      Release tag to install (default: v0.1.0-rc1)
